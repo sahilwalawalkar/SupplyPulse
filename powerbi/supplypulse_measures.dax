@@ -1,0 +1,304 @@
+=====================================================================
+ SupplyPulse – DAX for the Power BI dashboard
+ Table names used below (rename in Power Query to match):
+   'Fact Sales'      = supply_chain_enriched.csv   (91,250 daily rows)
+   'Fact Inventory'  = inventory_health.csv        (250 rows, snapshot on 2024-12-30)
+   'Dim SKU', 'Dim Warehouse', 'Dim Supplier'      (built in Power Query)
+   'Date', 'Dim Action', 'DoS Band'                (calculated tables, section A)
+ Paste each block as a NEW measure / column / table, one at a time.
+ The "Check:" line is the value you should see with no filters applied.
+=====================================================================
+
+
+---------------------------------------------------------------------
+ A. CALCULATED TABLES   (Modeling > New table)
+---------------------------------------------------------------------
+
+Date =
+VAR _Start = DATE ( YEAR ( MIN ( 'Fact Sales'[Date] ) ), 1, 1 )
+VAR _End   = DATE ( YEAR ( MAX ( 'Fact Sales'[Date] ) ), 12, 31 )
+RETURN
+ADDCOLUMNS (
+    CALENDAR ( _Start, _End ),
+    "Year", YEAR ( [Date] ),
+    "Month Number", MONTH ( [Date] ),
+    "Month", FORMAT ( [Date], "mmm" ),
+    "Month Start", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 ),
+    "Quarter", "Q" & QUARTER ( [Date] )
+)
+-- Then: Mark as date table (Date[Date]); sort Date[Month] by Date[Month Number].
+
+
+Dim Action =
+DATATABLE (
+    "Recommended_Action", STRING,
+    "Action Order", INTEGER,
+    "Action Color", STRING,
+    {
+        { "Replenishment Review",    1, "#B0574F" },
+        { "Monitor",                 2, "#C99A45" },
+        { "Excess Inventory Review", 3, "#3E5C76" },
+        { "No Immediate Action",     4, "#CBD3DC" }
+    }
+)
+-- Then: sort Dim Action[Recommended_Action] by Dim Action[Action Order].
+
+
+DoS Band =
+DATATABLE (
+    "Band", STRING,
+    "Band Order", INTEGER,
+    {
+        { "Under 14 days", 1 },
+        { "14–21 days",    2 },
+        { "21–35 days",    3 },
+        { "35–50 days",    4 },
+        { "50+ days",      5 }
+    }
+)
+-- Then: sort DoS Band[Band] by DoS Band[Band Order].
+
+
+---------------------------------------------------------------------
+ B. CALCULATED COLUMN on 'Fact Inventory'   (Table tools > New column)
+---------------------------------------------------------------------
+
+DoS Band =
+VAR _d = 'Fact Inventory'[Days_of_Supply]
+RETURN
+SWITCH (
+    TRUE (),
+    _d < 14, "Under 14 days",
+    _d < 21, "14–21 days",
+    _d < 35, "21–35 days",
+    _d < 50, "35–50 days",
+    "50+ days"
+)
+-- Relate 'DoS Band'[Band] (1) -> 'Fact Inventory'[DoS Band] (*).
+
+
+ CALCULATED COLUMN on 'Fact Sales'
+
+Promo Status =
+IF ( 'Fact Sales'[Promotion_Flag] = 1, "Promotion", "No promotion" )
+-- Readable label for the promotion visuals on page 5.
+
+
+---------------------------------------------------------------------
+ C. MEASURES – SALES   (create a table "_Measures" via Enter data,
+    then add every measure below to it)
+---------------------------------------------------------------------
+
+Units Sold = SUM ( 'Fact Sales'[Units_Sold] )
+-- Check: 1,829,979
+
+Revenue = SUM ( 'Fact Sales'[Revenue] )
+-- Check: $33.43M
+
+COGS = SUM ( 'Fact Sales'[COGS] )
+-- Check: $22.34M
+
+Gross Profit = [Revenue] - [COGS]
+-- Check: $11.09M
+
+Gross Margin % = DIVIDE ( [Gross Profit], [Revenue] )
+-- Check: 33.2%   (format as Percentage, 1 decimal)
+
+Revenue Prev Month =
+CALCULATE ( [Revenue], DATEADD ( 'Date'[Date], -1, MONTH ) )
+
+Revenue MoM % =
+VAR _Prev = [Revenue Prev Month]
+RETURN IF ( NOT ISBLANK ( _Prev ), DIVIDE ( [Revenue] - _Prev, _Prev ) )
+-- Check: Dec 2024 = +34.6%, Sep 2024 = -23.5%
+
+
+---------------------------------------------------------------------
+ D. MEASURES – FORECAST
+---------------------------------------------------------------------
+
+Forecast Units = SUM ( 'Fact Sales'[Demand_Forecast] )
+-- Check: 1,832,486
+
+Abs Forecast Error = SUM ( 'Fact Sales'[Absolute_Forecast_Error] )
+
+WAPE % = DIVIDE ( [Abs Forecast Error], [Units Sold] )
+-- Check: 11.9%   (lower is better)
+
+Forecast Accuracy % = 1 - [WAPE %]
+-- Check: 88.1%
+
+Forecast Bias % = DIVIDE ( [Forecast Units] - [Units Sold], [Units Sold] )
+-- Check: +0.1%   (positive = over-forecasting)
+
+
+---------------------------------------------------------------------
+ E. MEASURES – PROMOTIONS
+---------------------------------------------------------------------
+
+Avg Daily Units = AVERAGE ( 'Fact Sales'[Units_Sold] )
+-- Average units per SKU-warehouse-day
+
+Avg Daily Units (Promo) =
+CALCULATE ( [Avg Daily Units], 'Fact Sales'[Promotion_Flag] = 1 )
+-- Check: 24.9
+
+Avg Daily Units (No Promo) =
+CALCULATE ( [Avg Daily Units], 'Fact Sales'[Promotion_Flag] = 0 )
+-- Check: 19.5
+
+Promo Lift % =
+VAR _Promo   = [Avg Daily Units (Promo)]
+VAR _NoPromo = [Avg Daily Units (No Promo)]
+RETURN IF ( NOT ISBLANK ( _Promo ) && NOT ISBLANK ( _NoPromo ), DIVIDE ( _Promo, _NoPromo ) - 1 )
+-- Check: 27.7%   (descriptive, not causal)
+
+WAPE % (Promo) =
+CALCULATE ( [WAPE %], 'Fact Sales'[Promotion_Flag] = 1 )
+-- Check: 9.5%
+
+WAPE % (No Promo) =
+CALCULATE ( [WAPE %], 'Fact Sales'[Promotion_Flag] = 0 )
+-- Check: 12.2%
+
+Promo Revenue Share % =
+DIVIDE ( CALCULATE ( [Revenue], 'Fact Sales'[Promotion_Flag] = 1 ), [Revenue] )
+-- Check: 12.7%
+
+
+---------------------------------------------------------------------
+ F. MEASURES – INVENTORY  (snapshot on 2024-12-30; not date-filtered)
+---------------------------------------------------------------------
+
+Inventory Units = SUM ( 'Fact Inventory'[Inventory_Level] )
+-- Check: 114,019
+
+Inventory Value = SUM ( 'Fact Inventory'[Inventory_Value] )
+-- Check: $1.40M
+
+Positions = COUNTROWS ( 'Fact Inventory' )
+-- Check: 250   (one position = one SKU at one warehouse)
+
+Positions to Review =
+COALESCE (
+    CALCULATE ( [Positions], 'Fact Inventory'[Recommended_Action] <> "No Immediate Action" ),
+    0
+)
+-- Check: 46
+
+% Positions to Review = DIVIDE ( [Positions to Review], [Positions] )
+-- Check: 18.4%
+
+Replenishment Reviews =
+COALESCE ( CALCULATE ( [Positions], 'Fact Inventory'[Recommended_Action] = "Replenishment Review" ), 0 )
+-- Check: 2
+
+Monitor Positions =
+COALESCE ( CALCULATE ( [Positions], 'Fact Inventory'[Recommended_Action] = "Monitor" ), 0 )
+-- Check: 14
+
+Excess Reviews =
+COALESCE ( CALCULATE ( [Positions], 'Fact Inventory'[Recommended_Action] = "Excess Inventory Review" ), 0 )
+-- Check: 30
+
+Daily Demand (30D) = SUM ( 'Fact Inventory'[Avg_Daily_Demand_30D] )
+
+Days of Supply =
+DIVIDE ( [Inventory Units], [Daily Demand (30D)] )
+-- Weighted by demand, so it stays correct when you total up warehouses/suppliers.
+-- Check: 25.9 days
+
+Avg Lead Time (days) = AVERAGE ( 'Fact Inventory'[Supplier_Lead_Time_Days] )
+-- Check: 8.0 days
+
+Coverage Gap (days) = [Days of Supply] - [Avg Lead Time (days)]
+-- Days of stock left after the supplier's lead time. Exact for a single position;
+-- an approximation when totalled. Below 0 = stock runs out before a new order lands.
+-- Check: SKU_44 at WH_3 = -1.2, SKU_50 at WH_4 = -0.7
+
+Est. Excess Units =
+SUMX (
+    FILTER ( 'Fact Inventory', 'Fact Inventory'[Recommended_Action] = "Excess Inventory Review" ),
+    MAX ( 0, 'Fact Inventory'[Inventory_Level] - 'Fact Inventory'[Avg_Daily_Demand_30D] * 35 )
+)
+-- Units above a 35-day target. Check: 1,784
+
+Est. Excess Value =
+SUMX (
+    FILTER ( 'Fact Inventory', 'Fact Inventory'[Recommended_Action] = "Excess Inventory Review" ),
+    MAX ( 0, 'Fact Inventory'[Inventory_Level] - 'Fact Inventory'[Avg_Daily_Demand_30D] * 35 )
+        * 'Fact Inventory'[Unit_Cost]
+)
+-- Check: $21.3K
+
+Excess % of Inventory Value = DIVIDE ( [Est. Excess Value], [Inventory Value] )
+-- Check: 1.5%
+
+
+---------------------------------------------------------------------
+ G. MEASURES – DISPLAY HELPERS (optional, for subtitles and colours)
+---------------------------------------------------------------------
+
+Inventory Snapshot Label =
+"Inventory snapshot: " & FORMAT ( MAX ( 'Fact Inventory'[Date] ), "d mmm yyyy" )
+& "  ·  demand = last 30 days"
+
+Action Color = SELECTEDVALUE ( 'Dim Action'[Action Color], "#CBD3DC" )
+-- Use in Format > Columns/Markers > fx > Field value. Put 'Dim Action'[Recommended_Action]
+-- (the dimension, not the fact column) on the axis so this measure can see it.
+
+WAPE Color =
+VAR _w = [WAPE %]
+RETURN SWITCH ( TRUE (), _w >= 0.18, "#B0574F", _w >= 0.12, "#C99A45", "#3E5C76" )
+-- Use on the monthly WAPE column chart: Columns > fx > Field value.
+
+
+---------------------------------------------------------------------
+ H. MEASURES FOR THE ENHANCED VISUALS (sparklines, labels, Watch flag, promo revenue)
+---------------------------------------------------------------------
+
+Positions OK = [Positions] - [Positions to Review]
+-- Second series for the thin progress bar on the "Positions to review" card. Check: 204
+
+Revenue Peak or Low =
+VAR _Cur = [Revenue]
+VAR _Months =
+    ADDCOLUMNS (
+        SUMMARIZE ( ALLSELECTED ( 'Date' ), 'Date'[Month Number], 'Date'[Month] ),
+        "@Rev", CALCULATE ( [Revenue] )
+    )
+VAR _Max = MAXX ( _Months, [@Rev] )
+VAR _Min = MINX ( _Months, [@Rev] )
+RETURN IF ( NOT ISBLANK ( _Cur ) && ( _Cur = _Max || _Cur = _Min ), _Cur )
+-- Add as a third series on the revenue chart: line width 0, markers on, data labels on.
+-- Only March ($4.23M) and September ($1.39M) return a value, so only they get a label.
+
+Supplier Watch =
+VAR _Lead    = [Avg Lead Time (days)]
+VAR _Cover   = [Days of Supply]
+VAR _LeadAll  = CALCULATE ( [Avg Lead Time (days)], ALL ( 'Dim Supplier' ) )
+VAR _CoverAll = CALCULATE ( [Days of Supply], ALL ( 'Dim Supplier' ) )
+RETURN IF ( _Lead > _LeadAll && _Cover < _CoverAll, "Watch" )
+-- Longer lead time than average AND thinner stock cover than average.
+-- Check: SUP_1, SUP_4, SUP_8, SUP_9
+
+Avg Daily Revenue (Promo) =
+CALCULATE ( AVERAGE ( 'Fact Sales'[Revenue] ), 'Fact Sales'[Promotion_Flag] = 1 )
+-- Check: $457
+
+Avg Daily Revenue (No Promo) =
+CALCULATE ( AVERAGE ( 'Fact Sales'[Revenue] ), 'Fact Sales'[Promotion_Flag] = 0 )
+-- Check: $356
+
+Promo Revenue Lift % =
+DIVIDE ( [Avg Daily Revenue (Promo)], [Avg Daily Revenue (No Promo)] ) - 1
+-- Check: 28.3%
+
+
+---------------------------------------------------------------------
+ FORMAT STRINGS (Measure tools > Format)
+---------------------------------------------------------------------
+ Currency, 0 dp, display units Auto ... Revenue, COGS, Gross Profit, Inventory Value, Est. Excess Value
+ Whole number with thousands separator  Units Sold, Forecast Units, Inventory Units, Positions, all counts
+ Percentage, 1 dp ...................... every measure ending in %
+ Decimal, 1 dp ......................... Days of Supply, Avg Lead Time (days), Avg Daily Units*
