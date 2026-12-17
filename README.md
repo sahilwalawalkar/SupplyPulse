@@ -2,6 +2,23 @@
 
 SupplyPulse is an end-to-end supply-chain analytics project that turns daily sales, inventory, supplier, and forecast data into practical replenishment and inventory decisions.
 
+**[Open the live dashboard →](https://sahilwalawalkar.github.io/SupplyPulse/)**
+
+[![SupplyPulse dashboard overview](docs/assets/screenshots/overview.png)](https://sahilwalawalkar.github.io/SupplyPulse/)
+
+The live dashboard has five pages (Overview, Inventory Risk, Warehouses, Suppliers, Forecast & Promotions) with working warehouse, supplier, action and period filters. It is a static site built from the pipeline outputs and served by GitHub Pages.
+
+<details>
+<summary>More screenshots</summary>
+
+| Inventory Risk | Warehouses |
+| --- | --- |
+| ![Inventory Risk](docs/assets/screenshots/inventory.png) | ![Warehouses](docs/assets/screenshots/warehouses.png) |
+| **Suppliers** | **Forecast & Promotions** |
+| ![Suppliers](docs/assets/screenshots/suppliers.png) | ![Forecast & Promotions](docs/assets/screenshots/forecast.png) |
+
+</details>
+
 ## Summary
 
 The project analyzes 91,250 daily observations covering 50 SKUs, five warehouses, and ten suppliers. It combines a reproducible Python pipeline, exploratory notebooks, PostgreSQL queries, tested analytical outputs, and Power BI-ready datasets.
@@ -73,7 +90,8 @@ Metric definitions and field descriptions are available in the [data dictionary]
 | NumPy | Vectorized classification and safe calculations |
 | Jupyter Notebook | Exploratory analysis and business-analysis walkthrough |
 | PostgreSQL / SQL | Analytical schema, data load, and business queries |
-| Power BI | Intended dashboard layer using the generated CSV outputs |
+| Power BI | Report theme, DAX measures and build guide in `powerbi/` |
+| HTML, CSS, JavaScript | Live dashboard on GitHub Pages (no frameworks; charts drawn as SVG) |
 | `unittest` | Data-contract and reconciliation tests |
 | Git and GitHub | Version control and project distribution |
 
@@ -84,13 +102,21 @@ SupplyPulse/
 ├── data/
 │   ├── raw/                         # Supplied source dataset
 │   └── processed/                   # Reproducible analytical outputs
-├── docs/
+├── dashboard/
+│   ├── build_dashboard.py           # Builds the live dashboard from data/processed
+│   └── src/                         # Template runtime, chart engine, page logic
+├── docs/                            # GitHub Pages site (generated) + data dictionary
+│   ├── index.html
+│   ├── assets/
 │   └── data_dictionary.md           # Fields, formulas, and business rules
 ├── notebooks/
 │   ├── 01_data_understanding.ipynb
 │   └── 02_business_analysis.ipynb
 ├── powerbi/
-│   └── README.md                    # Dashboard handoff and suggested pages
+│   ├── README.md                    # Power BI kit overview
+│   ├── BUILD_GUIDE.md               # Step-by-step report build
+│   ├── supplypulse_theme.json       # Report theme
+│   └── supplypulse_measures.dax     # DAX tables, columns and measures
 ├── sql/
 │   ├── 01_create_schema.sql
 │   ├── 02_load_data.sql
@@ -148,7 +174,15 @@ The command reads `data/raw/supply_chain_dataset1.csv` and regenerates all analy
 python src/analysis.py --input path/to/input.csv --output path/to/output-folder
 ```
 
-### 5. Run the tests
+### 5. Rebuild the live dashboard (optional)
+
+```bash
+python dashboard/build_dashboard.py
+```
+
+This regenerates `docs/index.html` and `docs/assets/` from `data/processed/`. Open `docs/index.html` in a browser to view it locally.
+
+### 6. Run the tests
 
 ```bash
 python -m unittest discover -s tests -v
@@ -172,7 +206,9 @@ The load script uses the `psql` client-side `\copy` command and expects `data/pr
 - [x] Add forecast, inventory, supplier, warehouse, and promotion analysis.
 - [x] Add PostgreSQL schema, loading workflow, and business queries.
 - [x] Add automated data-contract and reconciliation tests.
-- [ ] Build the Power BI dashboard and add screenshots to this README.
+- [x] Build and publish the interactive web dashboard (GitHub Pages).
+- [x] Add the Power BI theme, DAX measures, and build guide.
+- [ ] Build the Power BI `.pbix` report from the kit.
 - [ ] Add ABC/XYZ SKU segmentation and forecast-bias analysis.
 - [ ] Add configurable safety-stock and reorder-point scenarios.
 - [ ] Add inventory carrying-cost and excess-inventory opportunity scenarios.
