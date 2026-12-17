@@ -1,6 +1,32 @@
 # SupplyPulse
 
-SupplyPulse is a reproducible supply-chain analytics project for demand forecasting, inventory health, replenishment prioritization, warehouse performance, and supplier analysis. It processes 91,250 daily observations covering 50 SKUs, five warehouses, and ten suppliers.
+SupplyPulse is an end-to-end supply-chain analytics project that turns daily sales, inventory, supplier, and forecast data into practical replenishment and inventory decisions.
+
+## Summary
+
+The project analyzes 91,250 daily observations covering 50 SKUs, five warehouses, and ten suppliers. It combines a reproducible Python pipeline, exploratory notebooks, PostgreSQL queries, tested analytical outputs, and Power BI-ready datasets.
+
+SupplyPulse helps an analyst answer three core questions:
+
+1. How accurately are we forecasting demand?
+2. Which SKU–warehouse positions require replenishment, monitoring, or excess-inventory review?
+3. How are warehouses and suppliers performing financially and operationally?
+
+## Overview
+
+The pipeline validates the raw data, calculates commercial and forecast metrics, evaluates the latest inventory position against recent demand and supplier lead time, and exports decision-ready scorecards. All reported metrics can be regenerated from the included source dataset with one command.
+
+The project is designed as a portfolio demonstration of supply-chain analytics rather than a production replenishment engine. Its business thresholds are transparent and configurable, and its limitations are documented below.
+
+## Product highlights
+
+- **Forecast performance:** Measures WAPE overall, monthly, by SKU, and by promotion status.
+- **Inventory health:** Calculates 30-day demand, days of supply, and lead-time coverage for every SKU–warehouse position.
+- **Action prioritization:** Classifies positions as replenishment review, monitor, excess-inventory review, or no immediate action.
+- **Policy diagnostics:** Identifies positions where reorder-point policy and demand-based coverage disagree.
+- **Performance scorecards:** Summarizes warehouse and supplier financial contribution, inventory exposure, lead time, and action counts.
+- **Reusable outputs:** Produces stable CSV datasets for PostgreSQL, Power BI, or downstream reporting.
+- **Quality controls:** Validates required columns, nulls, duplicates, ranges, flags, and business-grain uniqueness before analysis.
 
 ## Verified results
 
@@ -17,65 +43,150 @@ SupplyPulse is a reproducible supply-chain analytics project for demand forecast
 | Monitor | 14 positions |
 | Excess inventory reviews | 30 positions |
 
-## What the project does
+## Analytical approach
 
-- Validates the source-data contract before analysis.
-- Calculates revenue, COGS, gross profit, margin, and monthly growth.
-- Evaluates demand forecasts overall, monthly, by SKU, and by promotion status.
-- Calculates 30-day demand, days of supply, and lead-time coverage for each SKU–warehouse position.
-- Flags replenishment risk, low buffers, policy mismatches, and excess-inventory candidates.
-- Produces stable warehouse, supplier, inventory, forecast, and promotion outputs for SQL or Power BI.
+1. **Validate the source data**
+   - Confirm the required schema, valid flags, nonnegative measures, and one row per date–SKU–warehouse combination.
+2. **Create financial measures**
+   - Calculate revenue, COGS, gross profit, gross margin, and monthly growth.
+3. **Evaluate forecasts**
+   - Compare actual and forecast demand using weighted absolute percentage error (WAPE).
+4. **Measure inventory coverage**
+   - Use the latest inventory snapshot and the most recent 30 days of demand to calculate average daily demand and days of supply.
+5. **Compare coverage with lead time**
+   - Calculate the lead-time coverage gap and classify inventory risk.
+6. **Prioritize actions**
+   - Flag replenishment risk, low buffers, policy mismatches, and excess-inventory candidates using explicit business rules.
+7. **Build scorecards and exports**
+   - Generate SKU, warehouse, supplier, forecast, promotion, and inventory outputs.
+8. **Test reconciliations**
+   - Verify record counts, financial totals, action counts, warehouse coverage, and dataset constraints.
 
-## Run locally
+Metric definitions and field descriptions are available in the [data dictionary](docs/data_dictionary.md).
 
-Python 3.10 or later is recommended.
+## Technologies
 
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python src/analysis.py
-python -m unittest discover -s tests -v
-```
+| Technology | Use |
+|---|---|
+| Python 3.10+ | Reproducible analytical pipeline |
+| pandas | Data validation, transformation, aggregation, and exports |
+| NumPy | Vectorized classification and safe calculations |
+| Jupyter Notebook | Exploratory analysis and business-analysis walkthrough |
+| PostgreSQL / SQL | Analytical schema, data load, and business queries |
+| Power BI | Intended dashboard layer using the generated CSV outputs |
+| `unittest` | Data-contract and reconciliation tests |
+| Git and GitHub | Version control and project distribution |
 
-The pipeline reads `data/raw/supply_chain_dataset1.csv` and regenerates the files in `data/processed/`. It can also use custom locations:
-
-```powershell
-python src/analysis.py --input path/to/input.csv --output path/to/output-folder
-```
-
-## Repository layout
+## Project structure
 
 ```text
 SupplyPulse/
 ├── data/
-│   ├── raw/                 # Supplied source dataset
-│   └── processed/           # Reproducible analytical outputs
-├── docs/                    # Data dictionary and metric definitions
-├── notebooks/               # Exploratory and business-analysis notebooks
-├── powerbi/                 # Power BI handoff notes
-├── sql/                     # PostgreSQL schema, load, and business queries
-├── src/analysis.py          # Production-style analytical pipeline
-└── tests/                   # Data-contract and reconciliation tests
+│   ├── raw/                         # Supplied source dataset
+│   └── processed/                   # Reproducible analytical outputs
+├── docs/
+│   └── data_dictionary.md           # Fields, formulas, and business rules
+├── notebooks/
+│   ├── 01_data_understanding.ipynb
+│   └── 02_business_analysis.ipynb
+├── powerbi/
+│   └── README.md                    # Dashboard handoff and suggested pages
+├── sql/
+│   ├── 01_create_schema.sql
+│   ├── 02_load_data.sql
+│   └── 03_business_queries.sql
+├── src/
+│   └── analysis.py                  # Main analytical pipeline
+├── tests/
+│   └── test_analysis.py             # Validation and reconciliation tests
+├── requirements.txt
+└── README.md
+```
+
+## How to start the project
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/sahilwalawalkar/SupplyPulse.git
+cd SupplyPulse
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv .venv
+```
+
+Activate it on Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Or on macOS/Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 4. Run the pipeline
+
+```bash
+python src/analysis.py
+```
+
+The command reads `data/raw/supply_chain_dataset1.csv` and regenerates all analytical outputs in `data/processed/`. Custom paths are also supported:
+
+```bash
+python src/analysis.py --input path/to/input.csv --output path/to/output-folder
+```
+
+### 5. Run the tests
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
 ## PostgreSQL workflow
 
 After running the Python pipeline, execute the SQL files from the repository root in numeric order:
 
-```powershell
+```bash
 psql -d your_database -f sql/01_create_schema.sql
 psql -d your_database -f sql/02_load_data.sql
 psql -d your_database -f sql/03_business_queries.sql
 ```
 
-The load script uses the `psql` client-side `\copy` command and expects the generated enriched CSV at `data/processed/supply_chain_enriched.csv`.
+The load script uses the `psql` client-side `\copy` command and expects `data/processed/supply_chain_enriched.csv`.
+
+## Roadmap
+
+- [x] Build and validate the reproducible analytics pipeline.
+- [x] Add forecast, inventory, supplier, warehouse, and promotion analysis.
+- [x] Add PostgreSQL schema, loading workflow, and business queries.
+- [x] Add automated data-contract and reconciliation tests.
+- [ ] Build the Power BI dashboard and add screenshots to this README.
+- [ ] Add ABC/XYZ SKU segmentation and forecast-bias analysis.
+- [ ] Add configurable safety-stock and reorder-point scenarios.
+- [ ] Add inventory carrying-cost and excess-inventory opportunity scenarios.
+- [ ] Validate SQL outputs against a hosted PostgreSQL instance.
 
 ## Analytical caveats
 
-- The dataset appears synthetic and no external source or license was included with the supplied files.
-- `Stockout_Flag` contains no positive observations. The project therefore identifies inventory exposure through days of supply and lead-time coverage; it does **not** claim to train or validate a stockout-prediction model.
+- The dataset appears synthetic, and no external source or license was included with the supplied files.
+- `Stockout_Flag` contains no positive observations. SupplyPulse therefore identifies inventory exposure through days of supply and lead-time coverage; it does **not** claim to train or validate a stockout-prediction model.
 - The 27.74% observed promotion lift is descriptive, not causal. It does not control for SKU mix, warehouse, seasonality, or promotion selection.
-- Thresholds such as 35 days of supply and a seven-day buffer are business rules used for prioritization, not universally optimal policies.
+- Thresholds such as 35 days of supply and a seven-day buffer are prioritization rules, not universally optimal inventory policies.
 
-See [the data dictionary](docs/data_dictionary.md) for field definitions and formulas.
+## Author
+
+**Sahil Walawalkar**
+
+GitHub: [@sahilwalawalkar](https://github.com/sahilwalawalkar)
