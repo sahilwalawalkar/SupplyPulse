@@ -1,0 +1,24 @@
+{
+  "records": 91250,
+  "date_start": "2024-01-01",
+  "date_end": "2024-12-30",
+  "skus": 50,
+  "warehouses": 5,
+  "suppliers": 10,
+  "total_units_sold": 1829979,
+  "total_revenue": 33426337.22,
+  "total_cogs": 22338135.99,
+  "total_gross_profit": 11088201.23,
+  "gross_margin_pct": 33.17,
+  "wape_pct": 11.87,
+  "latest_inventory_units": 114019,
+  "latest_inventory_value": 1404610.84,
+  "promotion_lift_pct_observational": 27.74,
+  "stockout_positive_rows": 0,
+  "action_counts": {
+    "No Immediate Action": 204,
+    "Excess Inventory Review": 30,
+    "Monitor": 14,
+    "Replenishment Review": 2
+  }
+}

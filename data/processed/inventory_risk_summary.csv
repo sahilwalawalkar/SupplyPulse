@@ -1,0 +1,4 @@
+Inventory_Risk,SKU_Warehouse_Positions,Inventory_Units,Inventory_Value,Pct_of_Positions
+At Risk,2,436,6570.320000000001,0.8
+Healthy,234,109362,1353831.47,93.60000000000001
+Low Buffer,14,4221,44209.05,5.6000000000000005
